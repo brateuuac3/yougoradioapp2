@@ -1,0 +1,65 @@
+name: YouGoRadio Android release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preuzmi projekat
+        uses: actions/checkout@v4
+
+      - name: Uključi Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Uključi Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Provjeri debug build
+        run: gradle assembleDebug --no-daemon
+
+      - name: Učitaj privatni release ključ
+        env:
+          KEYSTORE_BASE64: ${{ secrets.YGR_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.YGR_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Nedostaju YGR_KEYSTORE_BASE64 i YGR_KEYSTORE_PASSWORD secrets."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/release-key.jks"
+          echo "YGR_KEYSTORE_PATH=$GITHUB_WORKSPACE/release-key.jks" >> "$GITHUB_ENV"
+          echo "YGR_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Napravi potpisani Google Play AAB i APK
+        run: gradle bundleRelease assembleRelease --no-daemon -PyougoVersionCode=${{ github.run_number }}
+
+      - name: Pripremi Google Play upload paket
+        run: |
+          mkdir -p google-play-output
+          cp app/build/outputs/bundle/release/app-release.aab google-play-output/YouGoRadio-release.aab
+          cp app/build/outputs/apk/release/app-release.apk google-play-output/YouGoRadio-release.apk
+          cd google-play-output
+          sha256sum YouGoRadio-release.aab YouGoRadio-release.apk > SHA256.txt
+          printf '%s\n' \
+            'Google Play upload fajl: YouGoRadio-release.aab' \
+            'APK je dodat samo za lokalno testiranje ili direktnu instalaciju.' \
+            'Ne objavljuj .jks, KEYSTORE_BASE64 ili KEYSTORE_PASSWORD javno.' \
+            > PROCITAJ-ME.txt
+
+      - name: Sačuvaj Google Play paket
+        uses: actions/upload-artifact@v4
+        with:
+          name: YouGoRadio-Google-Play-AAB
+          path: google-play-output/
+          if-no-files-found: error
+          retention-days: 30

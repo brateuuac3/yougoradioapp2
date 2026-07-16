@@ -1,0 +1,16 @@
+# Android/Gradle
+.gradle/
+build/
+app/build/
+local.properties
+
+# Signing
+*.jks
+*.keystore
+release-key*.jks
+
+# IDE/OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
