@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+def releaseKeyPath = System.getenv('YGR_KEYSTORE_PATH')
+def releaseKeyPassword = System.getenv('YGR_KEYSTORE_PASSWORD')
+def yougoVersionCode = project.hasProperty('yougoVersionCode')
+        ? project.property('yougoVersionCode').toString().toInteger()
+        : 1
+
+android {
+    namespace 'net.yougoradio.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'net.yougoradio.app'
+        minSdk 24
+        targetSdk 35
+        versionCode yougoVersionCode
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(releaseKeyPath ?: 'release-key-missing.jks')
+            storePassword releaseKeyPassword ?: ''
+            keyAlias 'yougoradio'
+            keyPassword releaseKeyPassword ?: ''
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-test'
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    def media3Version = '1.10.1'
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
+}
